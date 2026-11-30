@@ -1394,9 +1394,6 @@
       <div class="cardTitle">فلتر الحساب</div>
       <select id="statsRepSelectAccFilter" onchange="renderFilteredRepSelect_('statsRepSelect')">
         <option value="">كل الحسابات</option>
-        <option value="بي تك">بي تك</option>
-        <option value="كارفور">كارفور</option>
-        <option value="المرشدي">المرشدي</option>
       </select>
       <div class="cardTitle" style="margin-top:10px;">اختار المندوب</div>
       <select id="statsRepSelect" onchange="loadMyStats(this.value)"></select>
@@ -1451,9 +1448,6 @@
       <div class="cardTitle">فلتر الحساب</div>
       <select id="itemSalesRepSelectAccFilter" onchange="renderFilteredRepSelect_('itemSalesRepSelect')">
         <option value="">كل الحسابات</option>
-        <option value="بي تك">بي تك</option>
-        <option value="كارفور">كارفور</option>
-        <option value="المرشدي">المرشدي</option>
       </select>
       <div class="cardTitle" style="margin-top:10px;">اختار المندوب</div>
       <select id="itemSalesRepSelect" onchange="loadItemSalesReport(this.value, document.getElementById('itemSalesMonthSelect').value, state.itemSalesAccount_ || '')"></select>
@@ -1559,9 +1553,6 @@
       <div class="cardTitle">فلتر الحساب</div>
       <select id="balancesRepSelectAccFilter" onchange="renderFilteredRepSelect_('balancesRepSelect')">
         <option value="">كل الحسابات</option>
-        <option value="بي تك">بي تك</option>
-        <option value="كارفور">كارفور</option>
-        <option value="المرشدي">المرشدي</option>
       </select>
       <div class="cardTitle" style="margin-top:10px;">اختار المندوب</div>
       <select id="balancesRepSelect" onchange="loadBalances(this.value)"></select>
@@ -1638,9 +1629,6 @@
       <div class="cardTitle">فلتر الحساب</div>
       <select id="attRepSelectAccFilter" onchange="renderFilteredRepSelect_('attRepSelect')">
         <option value="">كل الحسابات</option>
-        <option value="بي تك">بي تك</option>
-        <option value="كارفور">كارفور</option>
-        <option value="المرشدي">المرشدي</option>
       </select>
       <div class="cardTitle" style="margin-top:10px;">اختار المندوب</div>
       <select id="attRepSelect" onchange="loadAttendance_(this.value, document.getElementById('attMonthSelect').value)"></select>
@@ -4023,11 +4011,34 @@
       return '<optgroup label="' + escapeHtml(b) + '">' + opts + '</optgroup>';
     }).join('');
   }
-  // فلتر "الحساب" (بي تك/كارفور/المرشدي) فوق قايمة اختيار المندوب — بيفلتر محليًا من غير طلب
-  // جديد للسيرفر، وبيفضل فاكر آخر قايمة مناديب جاية من السيرفر عشان يقدر يعيد الفلترة
+  // بيحوّل اسم الفرع لاسم "الحساب" (سلسلة الفروع) — نفس منطق t_account_of في السيرفر بالظبط،
+  // عشان فلتر الحساب يفضل شغال مع أي سلسلة موجودة فعليًا (بي تك/كارفور/اللولو/المرشدي/هايبر...)
+  // مش بس 3 أسماء متكتبة يدويًا، ولو اتضافت سلسلة جديدة الفلتر بياخدها لوحده.
+  function normSpace_(s){ return String(s == null ? '' : s).replace(/[​-‏‪-‮⁠-⁩­﻿]/g, '').trim().replace(/\s+/g, ' '); }
+  function arNorm_(s){ return normSpace_(s).replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي'); }
+  function accountOfBranch_(branch){
+    var n = arNorm_(branch);
+    if(n.indexOf(arNorm_('اسواق فتح الله')) === 0) return 'اسواق فتح الله';
+    if(n.indexOf(arNorm_('اسواق الهانوفيل')) === 0) return 'اسواق فتح الله';
+    if(n.indexOf(arNorm_('جملة ماركت')) === 0) return 'جملة ماركت';
+    if(n.indexOf(arNorm_('بي تك')) === 0) return 'بي تك';
+    return normSpace_(branch).replace(/\s*-\s*/g, ' ').split(' ')[0] || '';
+  }
+  // فلتر "الحساب" فوق قايمة اختيار المندوب — بيفلتر محليًا من غير طلب جديد للسيرفر، وبيفضل فاكر
+  // آخر قايمة مناديب جاية من السيرفر عشان يقدر يعيد الفلترة. قايمة الحسابات بتتبني ديناميكيًا من
+  // أفرع المناديب الفعليين بدل ما تكون متكتوبة يدويًا، عشان تطلع كل السلاسل الموجودة.
   var repAccFilterData_ = {};
   function setupRepAccountFilter_(selectId, reps, selectedName, dispFn, allOptHtml){
     repAccFilterData_[selectId] = { reps: reps || [], selected: selectedName || '', dispFn: dispFn, allOptHtml: allOptHtml || '' };
+    var filterEl = document.getElementById(selectId + 'AccFilter');
+    if(filterEl){
+      var accs = Array.from(new Set((reps || []).map(function(r){ return accountOfBranch_((r && r.branch) || ''); }).filter(Boolean))).sort(function(a,b){ return a.localeCompare(b, 'ar'); });
+      var kept = filterEl.value;
+      filterEl.innerHTML = '<option value="">كل الحسابات</option>' + accs.map(function(a){
+        return '<option value="' + escapeHtml(a) + '">' + escapeHtml(a) + '</option>';
+      }).join('');
+      if(accs.indexOf(kept) !== -1) filterEl.value = kept;
+    }
     renderFilteredRepSelect_(selectId);
   }
   function renderFilteredRepSelect_(selectId){
@@ -4035,7 +4046,7 @@
     if(!d) return;
     var filterEl = document.getElementById(selectId + 'AccFilter');
     var kw = filterEl ? filterEl.value : '';
-    var reps = kw ? d.reps.filter(function(r){ return String((r && r.branch) || '').indexOf(kw) !== -1; }) : d.reps;
+    var reps = kw ? d.reps.filter(function(r){ return accountOfBranch_((r && r.branch) || '') === kw; }) : d.reps;
     var sel = document.getElementById(selectId);
     if(!sel) return;
     sel.innerHTML = d.allOptHtml + buildRepOptionsByBranch_(reps, d.selected, d.dispFn);
