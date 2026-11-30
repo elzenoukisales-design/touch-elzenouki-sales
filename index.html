@@ -1394,10 +1394,8 @@
       <div class="cardTitle">فلتر الحساب</div>
       <select id="statsRepSelectAccFilter" onchange="renderFilteredRepSelect_('statsRepSelect')">
         <option value="">كل الحسابات</option>
-        <option value="بي تك">بي تك</option>
-        <option value="كارفور">كارفور</option>
-        <option value="المرشدي">المرشدي</option>
       </select>
+      <input type="text" id="statsRepSelectNameFilter" oninput="renderFilteredRepSelect_('statsRepSelect')" placeholder="دوّر بالاسم أو الفرع" style="margin-top:8px;">
       <div class="cardTitle" style="margin-top:10px;">اختار المندوب</div>
       <select id="statsRepSelect" onchange="loadMyStats(this.value)"></select>
     </div>
@@ -1451,16 +1449,19 @@
       <div class="cardTitle">فلتر الحساب</div>
       <select id="itemSalesRepSelectAccFilter" onchange="renderFilteredRepSelect_('itemSalesRepSelect')">
         <option value="">كل الحسابات</option>
-        <option value="بي تك">بي تك</option>
-        <option value="كارفور">كارفور</option>
-        <option value="المرشدي">المرشدي</option>
       </select>
+      <input type="text" id="itemSalesRepSelectNameFilter" oninput="renderFilteredRepSelect_('itemSalesRepSelect')" placeholder="دوّر بالاسم أو الفرع" style="margin-top:8px;">
       <div class="cardTitle" style="margin-top:10px;">اختار المندوب</div>
-      <select id="itemSalesRepSelect" onchange="loadItemSalesReport(this.value, document.getElementById('itemSalesMonthSelect').value)"></select>
+      <select id="itemSalesRepSelect" onchange="loadItemSalesReport(this.value, document.getElementById('itemSalesMonthSelect').value, state.itemSalesAccount_ || '')"></select>
     </div>
     <div class="card">
       <div class="cardTitle">اختار الشهر</div>
-      <select id="itemSalesMonthSelect" onchange="loadItemSalesReport(currentItemSalesRep_(), this.value)"></select>
+      <select id="itemSalesMonthSelect" onchange="loadItemSalesReport(currentItemSalesRep_(), this.value, state.itemSalesAccount_ || '')"></select>
+    </div>
+    <div class="card" id="itemSalesAccountCard" hidden>
+      <div class="cardTitle">الحساب</div>
+      <select id="itemSalesAccountSelect" onchange="loadItemSalesReport(currentItemSalesRep_(), document.getElementById('itemSalesMonthSelect').value, this.value)"></select>
+      <div class="meta" style="margin-top:6px;">كل فروع نفس السلسلة (بي تك، كارفور، اللولو، المرشدي، هايبر...) بتتجمع في حساب واحد</div>
     </div>
     <div class="card">
       <div class="cardTitle">إجمالي الشهر</div>
@@ -1473,6 +1474,11 @@
         <span class="val" id="itemSalesTotalValue">0</span>
       </div>
       <button class="whatsapp" style="margin-top:12px; width:100%;" onclick="exportItemSalesExcel()">📤 تصدير إكسل</button>
+    </div>
+    <div class="card" id="itemSalesTopCard" hidden>
+      <div class="cardTitle">🏆 أكبر 3 أصناف في كل حساب (بالكمية وبالقيمة)</div>
+      <div id="itemSalesTopList"></div>
+      <button class="whatsapp" style="margin-top:12px; width:100%;" onclick="exportItemSalesTopExcel_()">📤 تصدير إكسل</button>
     </div>
     <div class="card">
       <div class="cardTitle">مبيعات الأصناف (الأكتر مبيعًا فوق)</div>
@@ -1549,10 +1555,8 @@
       <div class="cardTitle">فلتر الحساب</div>
       <select id="balancesRepSelectAccFilter" onchange="renderFilteredRepSelect_('balancesRepSelect')">
         <option value="">كل الحسابات</option>
-        <option value="بي تك">بي تك</option>
-        <option value="كارفور">كارفور</option>
-        <option value="المرشدي">المرشدي</option>
       </select>
+      <input type="text" id="balancesRepSelectNameFilter" oninput="renderFilteredRepSelect_('balancesRepSelect')" placeholder="دوّر بالاسم أو الفرع" style="margin-top:8px;">
       <div class="cardTitle" style="margin-top:10px;">اختار المندوب</div>
       <select id="balancesRepSelect" onchange="loadBalances(this.value)"></select>
     </div>
@@ -1628,10 +1632,8 @@
       <div class="cardTitle">فلتر الحساب</div>
       <select id="attRepSelectAccFilter" onchange="renderFilteredRepSelect_('attRepSelect')">
         <option value="">كل الحسابات</option>
-        <option value="بي تك">بي تك</option>
-        <option value="كارفور">كارفور</option>
-        <option value="المرشدي">المرشدي</option>
       </select>
+      <input type="text" id="attRepSelectNameFilter" oninput="renderFilteredRepSelect_('attRepSelect')" placeholder="دوّر بالاسم أو الفرع" style="margin-top:8px;">
       <div class="cardTitle" style="margin-top:10px;">اختار المندوب</div>
       <select id="attRepSelect" onchange="loadAttendance_(this.value, document.getElementById('attMonthSelect').value)"></select>
     </div>
@@ -4013,11 +4015,34 @@
       return '<optgroup label="' + escapeHtml(b) + '">' + opts + '</optgroup>';
     }).join('');
   }
-  // فلتر "الحساب" (بي تك/كارفور/المرشدي) فوق قايمة اختيار المندوب — بيفلتر محليًا من غير طلب
-  // جديد للسيرفر، وبيفضل فاكر آخر قايمة مناديب جاية من السيرفر عشان يقدر يعيد الفلترة
+  // بيحوّل اسم الفرع لاسم "الحساب" (سلسلة الفروع) — نفس منطق t_account_of في السيرفر بالظبط،
+  // عشان فلتر الحساب يفضل شغال مع أي سلسلة موجودة فعليًا (بي تك/كارفور/اللولو/المرشدي/هايبر...)
+  // مش بس 3 أسماء متكتبة يدويًا، ولو اتضافت سلسلة جديدة الفلتر بياخدها لوحده.
+  function normSpace_(s){ return String(s == null ? '' : s).replace(/[​-‏‪-‮⁠-⁩­﻿]/g, '').trim().replace(/\s+/g, ' '); }
+  function arNorm_(s){ return normSpace_(s).replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي'); }
+  function accountOfBranch_(branch){
+    var n = arNorm_(branch);
+    if(n.indexOf(arNorm_('اسواق فتح الله')) === 0) return 'اسواق فتح الله';
+    if(n.indexOf(arNorm_('اسواق الهانوفيل')) === 0) return 'اسواق فتح الله';
+    if(n.indexOf(arNorm_('جملة ماركت')) === 0) return 'جملة ماركت';
+    if(n.indexOf(arNorm_('بي تك')) === 0) return 'بي تك';
+    return normSpace_(branch).replace(/\s*-\s*/g, ' ').split(' ')[0] || '';
+  }
+  // فلتر "الحساب" فوق قايمة اختيار المندوب — بيفلتر محليًا من غير طلب جديد للسيرفر، وبيفضل فاكر
+  // آخر قايمة مناديب جاية من السيرفر عشان يقدر يعيد الفلترة. قايمة الحسابات بتتبني ديناميكيًا من
+  // أفرع المناديب الفعليين بدل ما تكون متكتوبة يدويًا، عشان تطلع كل السلاسل الموجودة.
   var repAccFilterData_ = {};
   function setupRepAccountFilter_(selectId, reps, selectedName, dispFn, allOptHtml){
     repAccFilterData_[selectId] = { reps: reps || [], selected: selectedName || '', dispFn: dispFn, allOptHtml: allOptHtml || '' };
+    var filterEl = document.getElementById(selectId + 'AccFilter');
+    if(filterEl){
+      var accs = Array.from(new Set((reps || []).map(function(r){ return accountOfBranch_((r && r.branch) || ''); }).filter(Boolean))).sort(function(a,b){ return a.localeCompare(b, 'ar'); });
+      var kept = filterEl.value;
+      filterEl.innerHTML = '<option value="">كل الحسابات</option>' + accs.map(function(a){
+        return '<option value="' + escapeHtml(a) + '">' + escapeHtml(a) + '</option>';
+      }).join('');
+      if(accs.indexOf(kept) !== -1) filterEl.value = kept;
+    }
     renderFilteredRepSelect_(selectId);
   }
   function renderFilteredRepSelect_(selectId){
@@ -4025,7 +4050,17 @@
     if(!d) return;
     var filterEl = document.getElementById(selectId + 'AccFilter');
     var kw = filterEl ? filterEl.value : '';
-    var reps = kw ? d.reps.filter(function(r){ return String((r && r.branch) || '').indexOf(kw) !== -1; }) : d.reps;
+    var nameEl = document.getElementById(selectId + 'NameFilter');
+    var q = nameEl ? arNorm_(nameEl.value) : '';
+    var reps = d.reps.filter(function(r){
+      if(kw && accountOfBranch_((r && r.branch) || '') !== kw) return false;
+      if(q){
+        var label = d.dispFn ? d.dispFn((r && r.name) || '') : ((r && r.name) || '');
+        var hay = arNorm_((r && r.name) || '') + ' ' + arNorm_(label) + ' ' + arNorm_((r && r.branch) || '');
+        if(hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
     var sel = document.getElementById(selectId);
     if(!sel) return;
     sel.innerHTML = d.allOptHtml + buildRepOptionsByBranch_(reps, d.selected, d.dispFn);
@@ -4841,14 +4876,23 @@
     btn.textContent = box.hidden ? 'التفاصيل ▾' : 'إخفاء التفاصيل ▴';
   }
 
-  function loadItemSalesReport(repName, monthKey){
+  function loadItemSalesReport(repName, monthKey, account){
     document.getElementById('pageTitle').textContent = state.isAdmin ? 'مبيعات الأصناف الشهرية للمناديب' : 'مبيعات الأصناف الشهرية';
     document.getElementById('pageSub').textContent = state.user.name;
     showLoading(true);
-    callApi('bootstrapItemSalesReport', [state.auth, repName || '', monthKey || ''])
+    callApi('bootstrapItemSalesReport', [state.auth, repName || '', monthKey || '', account || ''])
       .then(function(data){
         showLoading(false);
         state_itemSalesRepName_ = data.repName;
+        // فلتر الحساب (جملة ماركت / اسواق فتح الله / ...) — بيظهر بس لو فيه أكتر من حساب
+        state.itemSalesAccount_ = data.account || '';
+        var accs = data.accounts || [];
+        var accCard = document.getElementById('itemSalesAccountCard');
+        accCard.hidden = !(accs.length > 1 || state.itemSalesAccount_);
+        document.getElementById('itemSalesAccountSelect').innerHTML =
+          '<option value="">🏬 كل الحسابات</option>' + accs.map(function(a){
+            return '<option value="' + escapeHtml(a) + '"' + (a === state.itemSalesAccount_ ? ' selected' : '') + '>' + escapeHtml(a) + '</option>';
+          }).join('');
         document.getElementById('pageSub').textContent = data.repName === '__ALL__' ? 'كل المناديب (الإجمالي)' : (data.repName || state.user.name);
 
         var pickerCard = document.getElementById('itemSalesRepPickerCard');
@@ -4873,6 +4917,7 @@
         document.getElementById('itemSalesTotalValue').textContent = fmt(data.totals.value);
 
         state.itemSalesExportData_ = data;
+        renderItemSalesTop_(data);
         renderItemSalesList(data.items);
         setView('viewItemSales');
       })
@@ -4891,10 +4936,11 @@
     });
     var repLabel = data.repName === '__ALL__' ? 'كل المناديب (الإجمالي)' : (data.repName || state.user.name);
     var opts = {
-      fileName: 'مبيعات الأصناف - ' + repLabel + ' - ' + data.monthKey,
-      reportTitle: 'تقرير مبيعات الأصناف',
+      fileName: 'مبيعات الأصناف - ' + repLabel + (data.account ? ' - ' + data.account : '') + ' - ' + data.monthKey,
+      reportTitle: 'تقرير مبيعات الأصناف' + (data.account ? ' — ' + data.account : ''),
       meta: [
         ['المندوب', repLabel],
+        ['الحساب', data.account || 'كل الحسابات'],
         ['الشهر', data.monthKey],
         ['التاريخ', new Date().toLocaleDateString('ar-EG')],
       ],
@@ -4905,6 +4951,60 @@
       totalsIsCurrency: true,
     };
     buildExcelBlob(opts)
+      .then(function(r){ showLoading(false); triggerBlobDownload(r.blob, r.fileName); })
+      .catch(onError);
+  }
+
+  // أكبر 3 أصناف (بصافي الكمية وبالقيمة) في كل حساب — بيظهر لما يبقى فيه أكتر من حساب ومفيش فلتر حساب مختار
+  function renderItemSalesTop_(data){
+    var top = data.topByAccount || [];
+    var card = document.getElementById('itemSalesTopCard');
+    card.hidden = data.account || top.length < 2;
+    if(card.hidden) return;
+    document.getElementById('itemSalesTopList').innerHTML = top.map(function(a){
+      return '<div class="itemRow" style="flex-direction:column; align-items:stretch; gap:4px;">' +
+        '<div style="display:flex; justify-content:space-between; align-items:center;">' +
+          '<div class="name">🏬 ' + escapeHtml(a.account) + '</div>' +
+          '<div class="meta">' + fmt(a.netQty) + ' قطعة · ' + fmt(a.value) + '</div></div>' +
+        itTopSub_('📦 بالكمية', a.items, function(it){ return fmt(it.netQty) + ' قطعة'; }) +
+        itTopSub_('💰 بالقيمة', a.itemsByValue, function(it){ return fmt(it.value); }) +
+      '</div>';
+    }).join('');
+  }
+  function itTopSub_(label, items, valFn){
+    if(!items || !items.length) return '';
+    return '<div style="font-size:12.5px; font-weight:800; color:var(--gold-d); margin-top:6px;">' + label + '</div>' +
+      items.map(function(it, i){
+        return '<div style="display:flex; justify-content:space-between; gap:8px; font-size:13.5px; padding:4px 0; border-top:1px dashed var(--border);">' +
+          '<span>' + ['🥇', '🥈', '🥉'][i] + ' ' + escapeHtml(it.name) + '</span>' +
+          '<b style="white-space:nowrap;">' + valFn(it) + '</b></div>';
+      }).join('');
+  }
+  function exportItemSalesTopExcel_(){
+    var data = state.itemSalesExportData_;
+    var top = (data && data.topByAccount) || [];
+    if(!top.length){ showMsg('مفيش بيانات لتصديرها', 'error'); return; }
+    var rows = [];
+    top.forEach(function(a){
+      (a.items || []).forEach(function(it, i){
+        rows.push([a.account, 'بالكمية', i + 1, it.code || '', it.name, Number(it.netQty), Number(it.value)]);
+      });
+      (a.itemsByValue || []).forEach(function(it, i){
+        rows.push([a.account, 'بالقيمة', i + 1, it.code || '', it.name, Number(it.netQty), Number(it.value)]);
+      });
+    });
+    var repLabel = data.repName === '__ALL__' ? 'كل المناديب (الإجمالي)' : (data.repName || state.user.name);
+    showLoading(true);
+    buildExcelBlob({
+      fileName: 'أكبر 3 أصناف في كل حساب - ' + data.monthKey,
+      reportTitle: 'أكبر 3 أصناف في كل حساب (بالكمية وبالقيمة)',
+      meta: [['المندوب', repLabel], ['الشهر', data.monthKey], ['التاريخ', new Date().toLocaleDateString('ar-EG')]],
+      headers: ['الحساب', 'الترتيب حسب', 'الترتيب', 'الكود', 'اسم الصنف', 'صافي الكمية', 'القيمة'],
+      rows: rows,
+      totalsLabel: 'إجمالي مبيعات الحسابات',
+      totalsValue: top.reduce(function(t, a){ return t + Number(a.value || 0); }, 0),
+      totalsIsCurrency: true,
+    })
       .then(function(r){ showLoading(false); triggerBlobDownload(r.blob, r.fileName); })
       .catch(onError);
   }
@@ -7075,7 +7175,32 @@
   }
 
   // ============ مشاركة/تنزيل ملف Excel ============
+  // الآيفون بيتجاهل التنزيل بـ <a download> (خصوصًا من التطبيق المتثبّت على الشاشة الرئيسية) —
+  // فبنفتح قايمة المشاركة (حفظ في الملفات / واتساب). ولو سفاري رفض لأن وقت الضغطة عدّى (تجهيز الملف
+  // بياخد وقت)، بنطلّع زرار "احفظ الملف" والضغطة عليه بتفتح القايمة على طول.
+  const IS_IOS_ = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  function iosSaveFile_(blob, name){
+    const file = new File([blob], name, { type: blob.type || 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    navigator.share({ files: [file] }).catch(function(e){
+      if(e && e.name === 'AbortError') return;
+      const ov = document.createElement('div');
+      ov.style.cssText = 'position:fixed; inset:0; z-index:99999; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center; padding:16px;';
+      ov.innerHTML = '<div class="card" style="max-width:360px; width:100%; text-align:center; margin:0;">' +
+        '<div style="font-weight:800; margin-bottom:6px;">✔ الملف جاهز</div>' +
+        '<div style="font-size:13px; color:var(--muted); margin-bottom:12px;"><bdi>' + escapeHtml(name) + '</bdi><br>دوس «احفظ الملف» واختار «حفظ في الملفات» أو ابعته على واتساب</div>' +
+        '<button type="button" class="primary" style="width:100%; margin-bottom:8px;">📥 احفظ الملف</button>' +
+        '<button type="button" class="ghost" style="width:100%;">إلغاء</button></div>';
+      const btns = ov.querySelectorAll('button');
+      btns[0].onclick = function(){
+        ov.remove();
+        navigator.share({ files: [file] }).catch(function(e2){ if(!(e2 && e2.name === 'AbortError')) showMsg('ماقدرتش أفتح قايمة الحفظ — جرّب من Safari', 'error'); });
+      };
+      btns[1].onclick = function(){ ov.remove(); };
+      document.body.appendChild(ov);
+    });
+  }
   function triggerBlobDownload(blob, fileName){
+    if(IS_IOS_ && navigator.share){ iosSaveFile_(blob, fileName + '.xlsx'); return; }
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
