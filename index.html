@@ -1391,11 +1391,8 @@
   <!-- ============ شاشة مبيعاتي (مشاهدة فقط) ============ -->
   <div id="viewMyStats" hidden>
     <div class="card" id="statsRepPickerCard" hidden>
-      <div class="cardTitle">فلتر الحساب</div>
-      <select id="statsRepSelectAccFilter" onchange="renderFilteredRepSelect_('statsRepSelect')">
-        <option value="">كل الحسابات</option>
-      </select>
-      <input type="text" id="statsRepSelectNameFilter" oninput="renderFilteredRepSelect_('statsRepSelect')" placeholder="دوّر بالاسم أو الفرع" style="margin-top:8px;">
+      <div class="cardTitle">دوّر عن مندوب (بالاسم أو الفرع)</div>
+      <input type="text" id="statsRepSelectNameFilter" oninput="renderFilteredRepSelect_('statsRepSelect')" placeholder="دوّر بالاسم أو الفرع">
       <div class="cardTitle" style="margin-top:10px;">اختار المندوب</div>
       <select id="statsRepSelect" onchange="loadMyStats(this.value)"></select>
     </div>
@@ -1446,11 +1443,8 @@
   <!-- ============ شاشة مبيعات الأصناف الشهرية (تجميع لكل صنف بفلتر شهر) ============ -->
   <div id="viewItemSales" hidden>
     <div class="card" id="itemSalesRepPickerCard" hidden>
-      <div class="cardTitle">فلتر الحساب</div>
-      <select id="itemSalesRepSelectAccFilter" onchange="renderFilteredRepSelect_('itemSalesRepSelect')">
-        <option value="">كل الحسابات</option>
-      </select>
-      <input type="text" id="itemSalesRepSelectNameFilter" oninput="renderFilteredRepSelect_('itemSalesRepSelect')" placeholder="دوّر بالاسم أو الفرع" style="margin-top:8px;">
+      <div class="cardTitle">دوّر عن مندوب (بالاسم أو الفرع)</div>
+      <input type="text" id="itemSalesRepSelectNameFilter" oninput="renderFilteredRepSelect_('itemSalesRepSelect')" placeholder="دوّر بالاسم أو الفرع">
       <div class="cardTitle" style="margin-top:10px;">اختار المندوب</div>
       <select id="itemSalesRepSelect" onchange="loadItemSalesReport(this.value, document.getElementById('itemSalesMonthSelect').value, state.itemSalesAccount_ || '')"></select>
     </div>
@@ -1521,7 +1515,9 @@
   <!-- ============ شاشة الرواكد (مستقلة) ============ -->
   <div id="viewStale" hidden>
     <div class="card" id="staleBranchPickerCard" hidden>
-      <div class="cardTitle">اختار الفرع</div>
+      <div class="cardTitle">دوّر عن فرع</div>
+      <input type="text" id="staleBranchNameFilter" oninput="renderFilteredStaleBranchSelect_()" placeholder="دوّر بالفرع">
+      <div class="cardTitle" style="margin-top:10px;">اختار الفرع</div>
       <select id="staleBranchSelect" onchange="loadStale(this.value)"></select>
     </div>
     <div class="card" id="staleSeasonFilterCard" hidden>
@@ -1552,11 +1548,8 @@
       <select id="balancesBranchSelect" onchange="loadBalances(state.balancesRep_ || '', this.value)"></select>
     </div>
     <div class="card" id="balancesRepPickerCard" hidden>
-      <div class="cardTitle">فلتر الحساب</div>
-      <select id="balancesRepSelectAccFilter" onchange="renderFilteredRepSelect_('balancesRepSelect')">
-        <option value="">كل الحسابات</option>
-      </select>
-      <input type="text" id="balancesRepSelectNameFilter" oninput="renderFilteredRepSelect_('balancesRepSelect')" placeholder="دوّر بالاسم أو الفرع" style="margin-top:8px;">
+      <div class="cardTitle">دوّر عن مندوب (بالاسم أو الفرع)</div>
+      <input type="text" id="balancesRepSelectNameFilter" oninput="renderFilteredRepSelect_('balancesRepSelect')" placeholder="دوّر بالاسم أو الفرع">
       <div class="cardTitle" style="margin-top:10px;">اختار المندوب</div>
       <select id="balancesRepSelect" onchange="loadBalances(this.value)"></select>
     </div>
@@ -1629,11 +1622,8 @@
       </div>
     </div>
     <div class="card" id="attRepPickerCard" hidden>
-      <div class="cardTitle">فلتر الحساب</div>
-      <select id="attRepSelectAccFilter" onchange="renderFilteredRepSelect_('attRepSelect')">
-        <option value="">كل الحسابات</option>
-      </select>
-      <input type="text" id="attRepSelectNameFilter" oninput="renderFilteredRepSelect_('attRepSelect')" placeholder="دوّر بالاسم أو الفرع" style="margin-top:8px;">
+      <div class="cardTitle">دوّر عن مندوب (بالاسم أو الفرع)</div>
+      <input type="text" id="attRepSelectNameFilter" oninput="renderFilteredRepSelect_('attRepSelect')" placeholder="دوّر بالاسم أو الفرع">
       <div class="cardTitle" style="margin-top:10px;">اختار المندوب</div>
       <select id="attRepSelect" onchange="loadAttendance_(this.value, document.getElementById('attMonthSelect').value)"></select>
     </div>
@@ -4034,36 +4024,31 @@
   var repAccFilterData_ = {};
   function setupRepAccountFilter_(selectId, reps, selectedName, dispFn, allOptHtml){
     repAccFilterData_[selectId] = { reps: reps || [], selected: selectedName || '', dispFn: dispFn, allOptHtml: allOptHtml || '' };
-    var filterEl = document.getElementById(selectId + 'AccFilter');
-    if(filterEl){
-      var accs = Array.from(new Set((reps || []).map(function(r){ return accountOfBranch_((r && r.branch) || ''); }).filter(Boolean))).sort(function(a,b){ return a.localeCompare(b, 'ar'); });
-      var kept = filterEl.value;
-      filterEl.innerHTML = '<option value="">كل الحسابات</option>' + accs.map(function(a){
-        return '<option value="' + escapeHtml(a) + '">' + escapeHtml(a) + '</option>';
-      }).join('');
-      if(accs.indexOf(kept) !== -1) filterEl.value = kept;
-    }
     renderFilteredRepSelect_(selectId);
   }
   function renderFilteredRepSelect_(selectId){
     var d = repAccFilterData_[selectId];
     if(!d) return;
-    var filterEl = document.getElementById(selectId + 'AccFilter');
-    var kw = filterEl ? filterEl.value : '';
     var nameEl = document.getElementById(selectId + 'NameFilter');
     var q = nameEl ? arNorm_(nameEl.value) : '';
-    var reps = d.reps.filter(function(r){
-      if(kw && accountOfBranch_((r && r.branch) || '') !== kw) return false;
-      if(q){
-        var label = d.dispFn ? d.dispFn((r && r.name) || '') : ((r && r.name) || '');
-        var hay = arNorm_((r && r.name) || '') + ' ' + arNorm_(label) + ' ' + arNorm_((r && r.branch) || '');
-        if(hay.indexOf(q) === -1) return false;
-      }
-      return true;
-    });
+    var reps = q ? d.reps.filter(function(r){
+      var label = d.dispFn ? d.dispFn((r && r.name) || '') : ((r && r.name) || '');
+      var hay = arNorm_((r && r.name) || '') + ' ' + arNorm_(label) + ' ' + arNorm_((r && r.branch) || '');
+      return hay.indexOf(q) !== -1;
+    }) : d.reps;
     var sel = document.getElementById(selectId);
     if(!sel) return;
     sel.innerHTML = d.allOptHtml + buildRepOptionsByBranch_(reps, d.selected, d.dispFn);
+  }
+  // فلتر البحث بالفرع فوق قايمة اختيار الفرع في شاشة الرواكد
+  function renderFilteredStaleBranchSelect_(){
+    var all = state.staleBranches_ || [];
+    var q = arNorm_(document.getElementById('staleBranchNameFilter').value);
+    var branches = q ? all.filter(function(b){ return arNorm_(b).indexOf(q) !== -1; }) : all;
+    var selected = state.staleBranchSelected_;
+    document.getElementById('staleBranchSelect').innerHTML = branches.map(function(b){
+      return '<option value="' + escapeHtml(b) + '"' + (b === selected ? ' selected' : '') + '>' + escapeHtml(b) + '</option>';
+    }).join('');
   }
   function loadAttendance_(repName, monthKey){
     document.getElementById('pageTitle').textContent = 'الحضور والانصراف';
@@ -5048,11 +5033,10 @@
         var pickerCard = document.getElementById('staleBranchPickerCard');
         if (data.branches && data.branches.length){
           pickerCard.hidden = false;
-          var sel = document.getElementById('staleBranchSelect');
-          sel.innerHTML = data.branches.map(function(b){
-            var sel2 = (b === data.branch) ? ' selected' : '';
-            return '<option value="' + escapeHtml(b) + '"' + sel2 + '>' + escapeHtml(b) + '</option>';
-          }).join('');
+          state.staleBranches_ = data.branches;
+          state.staleBranchSelected_ = data.branch;
+          document.getElementById('staleBranchNameFilter').value = '';
+          renderFilteredStaleBranchSelect_();
         } else {
           pickerCard.hidden = true;
         }
