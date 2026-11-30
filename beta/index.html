@@ -1395,6 +1395,7 @@
       <select id="statsRepSelectAccFilter" onchange="renderFilteredRepSelect_('statsRepSelect')">
         <option value="">كل الحسابات</option>
       </select>
+      <input type="text" id="statsRepSelectNameFilter" oninput="renderFilteredRepSelect_('statsRepSelect')" placeholder="دوّر بالاسم أو الفرع" style="margin-top:8px;">
       <div class="cardTitle" style="margin-top:10px;">اختار المندوب</div>
       <select id="statsRepSelect" onchange="loadMyStats(this.value)"></select>
     </div>
@@ -1449,6 +1450,7 @@
       <select id="itemSalesRepSelectAccFilter" onchange="renderFilteredRepSelect_('itemSalesRepSelect')">
         <option value="">كل الحسابات</option>
       </select>
+      <input type="text" id="itemSalesRepSelectNameFilter" oninput="renderFilteredRepSelect_('itemSalesRepSelect')" placeholder="دوّر بالاسم أو الفرع" style="margin-top:8px;">
       <div class="cardTitle" style="margin-top:10px;">اختار المندوب</div>
       <select id="itemSalesRepSelect" onchange="loadItemSalesReport(this.value, document.getElementById('itemSalesMonthSelect').value, state.itemSalesAccount_ || '')"></select>
     </div>
@@ -1554,6 +1556,7 @@
       <select id="balancesRepSelectAccFilter" onchange="renderFilteredRepSelect_('balancesRepSelect')">
         <option value="">كل الحسابات</option>
       </select>
+      <input type="text" id="balancesRepSelectNameFilter" oninput="renderFilteredRepSelect_('balancesRepSelect')" placeholder="دوّر بالاسم أو الفرع" style="margin-top:8px;">
       <div class="cardTitle" style="margin-top:10px;">اختار المندوب</div>
       <select id="balancesRepSelect" onchange="loadBalances(this.value)"></select>
     </div>
@@ -1630,6 +1633,7 @@
       <select id="attRepSelectAccFilter" onchange="renderFilteredRepSelect_('attRepSelect')">
         <option value="">كل الحسابات</option>
       </select>
+      <input type="text" id="attRepSelectNameFilter" oninput="renderFilteredRepSelect_('attRepSelect')" placeholder="دوّر بالاسم أو الفرع" style="margin-top:8px;">
       <div class="cardTitle" style="margin-top:10px;">اختار المندوب</div>
       <select id="attRepSelect" onchange="loadAttendance_(this.value, document.getElementById('attMonthSelect').value)"></select>
     </div>
@@ -4046,7 +4050,17 @@
     if(!d) return;
     var filterEl = document.getElementById(selectId + 'AccFilter');
     var kw = filterEl ? filterEl.value : '';
-    var reps = kw ? d.reps.filter(function(r){ return accountOfBranch_((r && r.branch) || '') === kw; }) : d.reps;
+    var nameEl = document.getElementById(selectId + 'NameFilter');
+    var q = nameEl ? arNorm_(nameEl.value) : '';
+    var reps = d.reps.filter(function(r){
+      if(kw && accountOfBranch_((r && r.branch) || '') !== kw) return false;
+      if(q){
+        var label = d.dispFn ? d.dispFn((r && r.name) || '') : ((r && r.name) || '');
+        var hay = arNorm_((r && r.name) || '') + ' ' + arNorm_(label) + ' ' + arNorm_((r && r.branch) || '');
+        if(hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
     var sel = document.getElementById(selectId);
     if(!sel) return;
     sel.innerHTML = d.allOptHtml + buildRepOptionsByBranch_(reps, d.selected, d.dispFn);
