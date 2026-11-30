@@ -1515,7 +1515,9 @@
   <!-- ============ شاشة الرواكد (مستقلة) ============ -->
   <div id="viewStale" hidden>
     <div class="card" id="staleBranchPickerCard" hidden>
-      <div class="cardTitle">اختار الفرع</div>
+      <div class="cardTitle">دوّر عن فرع</div>
+      <input type="text" id="staleBranchNameFilter" oninput="renderFilteredStaleBranchSelect_()" placeholder="دوّر بالفرع">
+      <div class="cardTitle" style="margin-top:10px;">اختار الفرع</div>
       <select id="staleBranchSelect" onchange="loadStale(this.value)"></select>
     </div>
     <div class="card" id="staleSeasonFilterCard" hidden>
@@ -4038,6 +4040,16 @@
     if(!sel) return;
     sel.innerHTML = d.allOptHtml + buildRepOptionsByBranch_(reps, d.selected, d.dispFn);
   }
+  // فلتر البحث بالفرع فوق قايمة اختيار الفرع في شاشة الرواكد
+  function renderFilteredStaleBranchSelect_(){
+    var all = state.staleBranches_ || [];
+    var q = arNorm_(document.getElementById('staleBranchNameFilter').value);
+    var branches = q ? all.filter(function(b){ return arNorm_(b).indexOf(q) !== -1; }) : all;
+    var selected = state.staleBranchSelected_;
+    document.getElementById('staleBranchSelect').innerHTML = branches.map(function(b){
+      return '<option value="' + escapeHtml(b) + '"' + (b === selected ? ' selected' : '') + '>' + escapeHtml(b) + '</option>';
+    }).join('');
+  }
   function loadAttendance_(repName, monthKey){
     document.getElementById('pageTitle').textContent = 'الحضور والانصراف';
     document.getElementById('pageSub').textContent = state.user.name;
@@ -5021,11 +5033,10 @@
         var pickerCard = document.getElementById('staleBranchPickerCard');
         if (data.branches && data.branches.length){
           pickerCard.hidden = false;
-          var sel = document.getElementById('staleBranchSelect');
-          sel.innerHTML = data.branches.map(function(b){
-            var sel2 = (b === data.branch) ? ' selected' : '';
-            return '<option value="' + escapeHtml(b) + '"' + sel2 + '>' + escapeHtml(b) + '</option>';
-          }).join('');
+          state.staleBranches_ = data.branches;
+          state.staleBranchSelected_ = data.branch;
+          document.getElementById('staleBranchNameFilter').value = '';
+          renderFilteredStaleBranchSelect_();
         } else {
           pickerCard.hidden = true;
         }
