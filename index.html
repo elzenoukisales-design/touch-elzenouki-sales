@@ -4024,9 +4024,9 @@
   var repAccFilterData_ = {};
   function setupRepAccountFilter_(selectId, reps, selectedName, dispFn, allOptHtml){
     repAccFilterData_[selectId] = { reps: reps || [], selected: selectedName || '', dispFn: dispFn, allOptHtml: allOptHtml || '' };
-    renderFilteredRepSelect_(selectId);
+    renderFilteredRepSelect_(selectId, true);
   }
-  function renderFilteredRepSelect_(selectId){
+  function renderFilteredRepSelect_(selectId, isInitial){
     var d = repAccFilterData_[selectId];
     if(!d) return;
     var nameEl = document.getElementById(selectId + 'NameFilter');
@@ -4038,7 +4038,14 @@
     }) : d.reps;
     var sel = document.getElementById(selectId);
     if(!sel) return;
+    var prevValue = sel.value;
     sel.innerHTML = d.allOptHtml + buildRepOptionsByBranch_(reps, d.selected, d.dispFn);
+    // لو المندوب اللي كان متحدد قبل الفلترة مبقاش موجود في القايمة المفلترة، المتصفح بيحدد
+    // أول عنصر تلقائيًا من غير ما يطلّق change — فبنطلّقها إحنا يدويًا (إلا في أول عرض للشاشة)
+    // عشان الشاشة تجيب بيانات المندوب الجديد فعلًا، بدل ما تفضل واقفة على بيانات المندوب القديم
+    if(!isInitial && sel.value !== prevValue && sel.options.length){
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    }
   }
   // فلتر البحث بالفرع فوق قايمة اختيار الفرع في شاشة الرواكد
   function renderFilteredStaleBranchSelect_(){
