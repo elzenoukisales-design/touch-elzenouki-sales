@@ -1545,13 +1545,18 @@
   <div id="viewBalances" hidden>
     <div class="card" id="balancesBranchPickerCard" hidden>
       <div class="cardTitle">اختار الفرع</div>
-      <select id="balancesBranchSelect" onchange="loadBalances(state.balancesRep_ || '', this.value)"></select>
+      <select id="balancesBranchSelect" onchange="loadBalances(state.balancesRep_ || '', this.value, '')"></select>
+    </div>
+    <div class="card" id="balancesAccountCard" hidden>
+      <div class="cardTitle">الحساب</div>
+      <select id="balancesAccountSelect" onchange="loadBalances('', '', this.value)"></select>
+      <div class="meta" style="margin-top:6px;">كل فروع نفس السلسلة (بي تك، كارفور، اللولو، المرشدي، هايبر...) بتتجمع في حساب واحد</div>
     </div>
     <div class="card" id="balancesRepPickerCard" hidden>
       <div class="cardTitle">دوّر عن مندوب (بالاسم أو الفرع)</div>
       <input type="text" id="balancesRepSelectNameFilter" oninput="renderFilteredRepSelect_('balancesRepSelect')" placeholder="دوّر بالاسم أو الفرع">
       <div class="cardTitle" style="margin-top:10px;">اختار المندوب</div>
-      <select id="balancesRepSelect" onchange="loadBalances(this.value)"></select>
+      <select id="balancesRepSelect" onchange="loadBalances(this.value, '', '')"></select>
     </div>
     <div class="card" id="balancesSeasonFilterCard" hidden>
       <div class="cardTitle">فلتر الأصناف الموسمية</div>
@@ -5127,17 +5132,20 @@
   // ============ صفحة أرصدتي (رصيد كل صنف لحظيًا) ============
   // لأي مندوب: بتوري رصيده هو بس من غير اختيار. للمشرف: بتوري قايمة اختيار مندوب فوق (نفس منطق
   // تقييد الفروع بتاع مبيعاتي/الرواكد بالظبط)، وأي اختيار جديد بيعمل تحميل تاني لنفس الشاشة.
-  function loadBalances(repName, branch){
+  function loadBalances(repName, branch, account){
     document.getElementById('pageTitle').textContent = state.isAdmin ? 'أرصدة المندوبين' : 'أرصدتي';
     document.getElementById('pageSub').textContent = state.user.name;
     showLoading(true);
-    callApi('bootstrapBalances', [state.auth, repName || '', branch || ''])
+    callApi('bootstrapBalances', [state.auth, repName || '', branch || '', account || ''])
       .then(function(data){
         showLoading(false);
         if(data.blocked){ renderStaleBlockScreen_(data, 'balances', repName || ''); return; }
-        state.balancesRep_ = data.reps && data.reps.length ? data.repName : '';
+        state.balancesRep_ = data.reps && data.reps.length && !data.account ? data.repName : '';
+        state.balancesAccount_ = data.account || '';
         const multiB = data.repBranches && data.repBranches.length > 1;
-        document.getElementById('pageSub').textContent = (data.repName || state.user.name) + (multiB ? ' — ' + data.branch : '');
+        document.getElementById('pageSub').textContent = data.account
+          ? ('حساب ' + data.account + ' (كل المناديب)')
+          : (data.repName || state.user.name) + (multiB ? ' — ' + data.branch : '');
         // مندوب ماسك أكتر من فرع: اختيار الفرع فوق الأرصدة
         const bCard = document.getElementById('balancesBranchPickerCard');
         bCard.hidden = !multiB;
@@ -5147,8 +5155,20 @@
           }).join('');
         }
 
+        // فلتر "الحساب" (بي تك/كارفور/اللولو/المرشدي/هايبر...) — بيظهر بس للأدمن لما يكون فيه أكتر من حساب
+        var accCard = document.getElementById('balancesAccountCard');
+        if(data.reps && data.reps.length){
+          var accs = Array.from(new Set(data.reps.map(function(r){ return accountOfBranch_((r && r.branch) || ''); }).filter(Boolean))).sort(function(a,b){ return a.localeCompare(b, 'ar'); });
+          accCard.hidden = !(accs.length > 1 || state.balancesAccount_);
+          document.getElementById('balancesAccountSelect').innerHTML = '<option value="">🏬 كل الحسابات</option>' + accs.map(function(a){
+            return '<option value="' + escapeHtml(a) + '"' + (a === state.balancesAccount_ ? ' selected' : '') + '>' + escapeHtml(a) + '</option>';
+          }).join('');
+        } else {
+          accCard.hidden = true;
+        }
+
         var pickerCard = document.getElementById('balancesRepPickerCard');
-        if (data.reps && data.reps.length){
+        if (data.reps && data.reps.length && !data.account){
           pickerCard.hidden = false;
           var sel = document.getElementById('balancesRepSelect');
           setupRepAccountFilter_('balancesRepSelect', data.reps, data.repName);
@@ -5158,7 +5178,7 @@
 
         // بنحتفظ بكل الأصناف (قبل أي فلترة موسمية) عشان الفلتر يشتغل محليًا من غير طلب جديد للسيرفر
         state.balancesAllItems_ = data.balances || [];
-        state.balancesRepName_ = data.repName || state.user.name;
+        state.balancesRepName_ = data.account ? ('حساب ' + data.account + ' (كل المناديب)') : (data.repName || state.user.name);
         state.balancesBranch_ = data.branch || '';
 
         // فلتر الأصناف الموسمية: للمشرفين بس (مراجعة أسهل)، وبيفتكر آخر اختيار من المرة اللي فاتت
